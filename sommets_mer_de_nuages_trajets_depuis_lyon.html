@@ -110,11 +110,11 @@
       <!-- Bandeau contextuel : Dimanche matin 6 décembre 2026 -->
       <div id="context-banner" class="mt-5 rounded-2xl bg-sky-950/80 border border-sky-400/30 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div class="flex items-start sm:items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 font-black text-base shrink-0">
+          <div id="banner-pressure" class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 font-black text-base shrink-0">
             1036
           </div>
-          <div class="text-xs sm:text-sm text-slate-100 leading-snug">
-            <strong class="text-amber-300 font-extrabold">Dimanche matin 6 décembre 2026</strong> — Situation anticyclonique (~1036 hPa) avec inversion thermique en vallée :
+          <div id="banner-text" class="text-xs sm:text-sm text-slate-100 leading-snug">
+            <strong class="text-amber-300 font-extrabold">Dimanche matin 6 décembre 2026 (exemple)</strong> — Situation anticyclonique (~1036 hPa) avec inversion thermique en vallée :
             plafond des nuages bas estimé autour de <strong class="text-white">350–400 m AMSL</strong> ce matin, lever du soleil vers <strong class="text-white">07:54</strong>.
           </div>
         </div>
@@ -989,6 +989,61 @@
         applyCeilingValue(hd.topM, { halfDayIndex: index });
       }
 
+      // 4 prochaines demi-journées (matin 08h-12h, après-midi 13h-17h) à partir de l'heure locale
+      function upcomingHalfDayWindows(now) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let isAm = true;
+        if (now.getHours() >= 17) {
+          day.setDate(day.getDate() + 1);
+        } else if (now.getHours() >= 12) {
+          isAm = false;
+        }
+        const out = [];
+        for (let k = 0; k < 4; k++) {
+          const weekday = day.toLocaleDateString("fr-FR", { weekday: "long" });
+          const part = isAm ? "matin" : "après-midi";
+          out.push({
+            isAm,
+            hours: isAm ? [8, 9, 10, 11, 12] : [13, 14, 15, 16, 17],
+            prefix: `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`,
+            title: `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${part}`,
+            label: `${pad(day.getDate())}/${pad(day.getMonth() + 1)} ${isAm ? "08h-12h" : "13h-17h"}`,
+            dateLong: `${weekday} ${part} ${day.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}`
+          });
+          if (!isAm) day.setDate(day.getDate() + 1);
+          isAm = !isAm;
+        }
+        return out;
+      }
+
+      // Bandeau contextuel recalculé à partir des données Open-Meteo de la première demi-journée
+      function updateContextBanner({ hd, pressure, inversion, sunrise }) {
+        try {
+          const box = document.getElementById("banner-pressure");
+          const txt = document.getElementById("banner-text");
+          if (!txt || !hd) return;
+          if (box) box.textContent = pressure ? String(pressure) : "—";
+          const regime =
+            pressure && pressure >= 1020 ? `Situation anticyclonique (~${pressure} hPa)` : pressure ? `Pression ~${pressure} hPa` : "Pression non disponible";
+          const inv = inversion ? "avec inversion thermique en vallée" : "sans inversion nette en vallée";
+          const strong = (cls, s) => {
+            const el = document.createElement("strong");
+            el.className = cls;
+            el.textContent = s;
+            return el;
+          };
+          const label = hd.dateLong.charAt(0).toUpperCase() + hd.dateLong.slice(1);
+          txt.replaceChildren(
+            strong("text-amber-300 font-extrabold", label),
+            ` — ${regime} ${inv} : plafond des nuages bas estimé autour de `,
+            strong("text-white", `${hd.baseM}–${hd.topM} m AMSL`),
+            sunrise ? ` (couverture basse ${hd.lowCloudPct} %), lever du soleil vers ` : ` (couverture basse ${hd.lowCloudPct} %).`,
+            ...(sunrise ? [strong("text-white", sunrise), "."] : [])
+          );
+        } catch (e) {}
+      }
+
       // Collecte Open-Meteo avec timeout 5s via AbortController
       async function refreshOpenMeteo() {
         const btn = document.getElementById("btn-refresh-openmeteo");
@@ -1006,7 +1061,7 @@
 
         try {
           const url =
-            "https://api.open-meteo.com/v1/forecast?latitude=45.75&longitude=4.89&hourly=temperature_2m,dew_point_2m,cloud_cover_low,boundary_layer_height,temperature_950hPa,temperature_925hPa,temperature_850hPa&timezone=Europe%2FParis&forecast_days=3";
+            "https://api.open-meteo.com/v1/forecast?latitude=45.75&longitude=4.89&hourly=temperature_2m,dew_point_2m,cloud_cover_low,boundary_layer_height,pressure_msl,temperature_950hPa,temperature_925hPa,temperature_850hPa&daily=sunrise&timezone=Europe%2FParis&forecast_days=3";
           const res = await fetch(url, { signal: controller.signal });
           if (!res.ok) {
             throw new Error("Réponse réseau non valide (" + res.status + ")");
@@ -1019,20 +1074,16 @@
             throw new Error("Données horaires absentes");
           }
 
-          // Utilise les premières fenêtres disponibles pour mettre à jour les 4 demi-journées
-          const windows = [
-            { hours: [8, 9, 10, 11, 12], dayOffset: 0 },
-            { hours: [13, 14, 15, 16, 17], dayOffset: 0 },
-            { hours: [8, 9, 10, 11, 12], dayOffset: 1 },
-            { hours: [13, 14, 15, 16, 17], dayOffset: 1 }
-          ];
+          // Les 4 prochaines demi-journées à partir de maintenant (dates locales, libellés réels)
+          const windows = upcomingHalfDayWindows(new Date());
+          let pressureSum = 0;
+          let pressureCount = 0;
+          let inversionVotes = 0;
 
-          const baseDate = new Date();
           state.halfDays = state.halfDays.map((hd, idx) => {
-            const win = windows[idx] || windows[0];
-            const d = new Date(baseDate);
-            d.setDate(baseDate.getDate() + win.dayOffset);
-            const prefix = d.toISOString().slice(0, 10);
+            const win = windows[idx];
+            const prefix = win.prefix;
+            hd = { ...hd, title: win.title, window: win.label, dateLong: win.dateLong, prefix: win.prefix, isAm: win.isAm };
 
             const matching = [];
             times.forEach((tStr, i) => {
@@ -1065,6 +1116,20 @@
               sumCloud += lowC;
               sumTemp += t2;
               count++;
+
+              if (idx === 0) {
+                if (typeof hourly.pressure_msl?.[i] === "number") {
+                  pressureSum += hourly.pressure_msl[i];
+                  pressureCount++;
+                }
+                // Inversion : réchauffement en altitude (925 hPa plus chaud que 950 hPa, ou 850 hPa plus chaud qu'au sol)
+                const t950 = hourly.temperature_950hPa?.[i];
+                const t925 = hourly.temperature_925hPa?.[i];
+                const t850 = hourly.temperature_850hPa?.[i];
+                if ((typeof t925 === "number" && typeof t950 === "number" && t925 > t950) || (typeof t850 === "number" && t850 > t2)) {
+                  inversionVotes++;
+                }
+              }
             });
 
             if (count === 0) return hd;
@@ -1077,8 +1142,18 @@
             };
           });
 
+          const first = state.halfDays[0];
+          const sunrise = (data.daily?.time || []).indexOf(first.prefix);
+          updateContextBanner({
+            hd: first,
+            pressure: pressureCount ? Math.round(pressureSum / pressureCount) : null,
+            inversion: inversionVotes > 0,
+            sunrise: sunrise >= 0 && data.daily.sunrise?.[sunrise] ? String(data.daily.sunrise[sunrise]).slice(11, 16) : null
+          });
+
           if (badge) {
-            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Open-Meteo synchronisé`;
+            const hhmm = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Open-Meteo synchronisé à ${hhmm}`;
           }
           hideNotice();
           applyHalfDay(state.activeHalfDayIndex);
@@ -1679,6 +1754,8 @@
         bindEvents();
         renderAll();
         setDiagStatus("Prêt • 9 sommets & 4 demi-journées actifs", true);
+        // Prévisions du jour chargées dès l'ouverture (les valeurs d'exemple restent en repli)
+        refreshOpenMeteo();
       } catch (err) {
         setDiagStatus("Mode dégradé actif", false);
         showNotice("Initialisation partielle : les données de secours sont disponibles.");
