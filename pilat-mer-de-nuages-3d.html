@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilat · mer de nuages 3D</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.12.0/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: instrument de terrain, sobre. IDEA: table d'orientation au-dessus de la nappe.
+   PICTURE: le massif en 3D, la nappe peinte en blanc sous l'altitude du sommet des stratus.
+   COLOUR: nuit bleue profonde, blanc nuage, or soleil. TYPE: Schibsted Grotesk. LAYOUT: carte plein écran + panneau. */
+:root{--bg:#0f1a26;--panel:rgba(15,26,38,.92);--ink:#eef3f8;--mute:#9fb1c3;--sun:#f5b941;--cloud:#e9eef3;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Schibsted Grotesk",system-ui,sans-serif}
+#map{position:fixed;inset:0}
+#panel{position:fixed;top:12px;left:12px;bottom:12px;width:340px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 20px;backdrop-filter:blur(6px);z-index:2}
+h1{font-size:20px;margin:0 0 2px;line-height:1.1}
+.sub{color:var(--mute);font-size:13px;margin:0 0 12px}
+.big{display:flex;align-items:baseline;gap:8px;margin:6px 0 2px}
+.big b{font-size:44px;line-height:1;font-weight:700;color:var(--cloud);font-variant-numeric:tabular-nums}
+.big span{color:var(--mute)}
+.verdict{font-size:14px;margin:4px 0 12px}
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:16px 0 6px;border-top:1px solid var(--line);padding-top:12px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 2px}
+input[type=range]{width:100%;accent-color:var(--sun);height:28px}
+select,button{font:inherit;font-size:14px;background:#1b2b3c;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
+button{cursor:pointer}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink);margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:4px 2px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.s{background:var(--sun)}.c{background:#b9c3cd}.e{background:linear-gradient(90deg,var(--sun) 50%,#b9c3cd 50%)}
+#prof{width:100%;height:190px;display:block}
+.note{font-size:12px;color:var(--mute)}
+.status{font-size:12px;color:var(--mute);margin-top:4px}
+.err{color:#ff9b8a}
+a{color:#9fd0ff}
+.pk{font:600 12px/1.1 "Schibsted Grotesk",sans-serif;padding:3px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4);pointer-events:auto;cursor:default}
+.pk.s{background:var(--sun);color:#2a1d00}.pk.c{background:#8d99a6;color:#fff}.pk.e{background:#fff;color:#333}
+.pk.v{background:rgba(255,255,255,.85);color:#223;font-weight:400}
+#toggle{display:none;position:fixed;top:10px;left:10px;z-index:3}
+@media(max-width:700px){#panel{top:auto;left:8px;right:8px;width:auto;height:48vh}#panel.hid{display:none}#toggle{display:block}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button id="toggle">Panneau</button>
+<aside id="panel">
+  <h1>Pilat · mer de nuages</h1>
+  <p class="sub">Relief 3D, nappe de stratus estimée (AROME) et image Météosat en direct</p>
+
+  <div class="big"><b id="hVal">…</b><span>m · sommet de la couche</span></div>
+  <div class="verdict" id="verdict">Chargement des données…</div>
+
+  <label for="hour">Heure : <strong id="hourLbl">—</strong></label>
+  <input type="range" id="hour" min="0" max="47" value="0">
+
+  <div class="chk"><input type="checkbox" id="manual"><label for="manual" style="margin:0;color:var(--ink)">Régler l'altitude à la main</label></div>
+  <input type="range" id="hMan" min="100" max="1700" step="10" value="900" disabled>
+
+  <label for="thr">Seuil d'humidité « dans le nuage » : <strong id="thrLbl">92 %</strong></label>
+  <input type="range" id="thr" min="85" max="99" value="92">
+
+  <h2>Sommets</h2>
+  <table id="peaks"><tr><td class="note">Chargement des sommets…</td></tr></table>
+
+  <h2>Satellite Météosat (MTG, cadence 10 min)</h2>
+  <div class="row">
+    <select id="sat">
+      <option value="mtg_fd:vis06_hrfi">Visible 0,6 µm · 500 m (jour)</option>
+      <option value="mtg_fd:rgb_truecolour">Couleurs vraies (jour)</option>
+      <option value="mtg_fd:rgb_geocolour">GeoColour (jour + nuit)</option>
+      <option value="mtg_fd:rgb_fog">RGB brouillard (nuit)</option>
+      <option value="mtg_fd:ir105_hrfi">Infrarouge 10,5 µm</option>
+      <option value="">Aucun</option>
+    </select>
+    <button id="refresh">Actualiser</button>
+  </div>
+  <label for="satOp">Opacité satellite</label>
+  <input type="range" id="satOp" min="0" max="100" value="55">
+  <div class="status" id="satStatus"></div>
+
+  <h2>Profil vertical (modèle)</h2>
+  <div class="row"><select id="profPt"></select></div>
+  <svg id="prof" role="img" aria-label="Profil d'humidité et de température"></svg>
+  <div class="note">Trait plein : humidité relative ; pointillés : température ; bande blanche : couche saturée estimée.</div>
+
+  <h2>Vue</h2>
+  <div class="row">
+    <select id="base">
+      <option value="ortho">Photo aérienne IGN</option>
+      <option value="plan">Plan IGN</option>
+    </select>
+    <select id="exa"><option value="1">Relief ×1</option><option value="1.4" selected>Relief ×1,4</option><option value="2">Relief ×2</option></select>
+    <button id="viewRhone">Depuis le Rhône</button>
+    <button id="viewSE">Depuis St-Étienne</button>
+  </div>
+
+  <h2>Comment lire</h2>
+  <p class="note">Le relief sous l'altitude estimée est peint en blanc : c'est la zone dans la nappe. Au-dessus, la teinte dorée marque ce qui dépasse. L'image Météosat montre où la nappe est réellement ; si son bord sur les pentes ne colle pas avec la limite blanche, réglez l'altitude à la main jusqu'à ce que les deux coïncident : vous lisez alors l'altitude observée du sommet. Les petits points blancs/dorés sur la carte sont les points de surface AROME (brouillard ou non).</p>
+  <p class="note">Sources : AROME/ARPEGE via Open-Meteo, Météosat MTG via EUMETSAT View, relief Terrarium (AWS), fonds IGN Géoplateforme, sommets OpenStreetMap. <span id="upd"></span></p>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.12.0/dist/maplibre-gl.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const LEVELS = [1000, 950, 925, 900, 850, 800, 750, 700];
+const PROFILE_PTS = [
+  {id:'lyon', name:'Lyon – plaine', lat:45.73, lon:4.94, side:'rh'},
+  {id:'rhone', name:'Vallée du Rhône (Condrieu)', lat:45.46, lon:4.77, side:'rh'},
+  {id:'gier', name:'Vallée du Gier', lat:45.52, lon:4.60, side:'rh'},
+  {id:'ste', name:'Saint-Étienne', lat:45.44, lon:4.39, side:'se'}
+];
+// transect de surface du Rhône aux crêts puis vers Saint-Étienne
+const SURF_PTS = [[45.47,4.74],[45.445,4.715],[45.425,4.69],[45.41,4.66],[45.40,4.635],[45.39,4.61],[45.38,4.59],[45.37,4.57],[45.375,4.54],[45.385,4.51],[45.40,4.48],[45.42,4.44],[45.50,4.66],[45.48,4.62],[45.33,4.62],[45.35,4.67]];
+const FALLBACK_PEAKS = [ // positions approximatives si OpenStreetMap ne répond pas
+  {name:"Crêt de la Perdrix", lat:45.3640, lon:4.5730, ele:1432},
+  {name:"Crêt de l'Œillon", lat:45.3965, lon:4.6175, ele:1370},
+  {name:"Crêt de Botte", lat:45.3700, lon:4.5880, ele:1375},
+  {name:"Pic des Trois Dents", lat:45.4055, lon:4.6330, ele:1210},
+  {name:"Le Bessat", lat:45.3690, lon:4.5130, ele:1170}
+];
+const TOWNS = [["Saint-Étienne",45.434,4.390],["Lyon",45.764,4.835],["Vienne",45.525,4.874],["Condrieu",45.463,4.767],["Pélussin",45.419,4.683],["Rive-de-Gier",45.528,4.617],["Annonay",45.240,4.670]];
+
+let wx = null, hourIdx = 0, H = null, peaks = [], peakMarkers = [], surfMarkers = [];
+
+/* ---------- carte ---------- */
+const ign = (layer, fmt) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=normal&FORMAT=${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+const DEM = {type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:14, attribution:'Relief : Mapzen Terrarium / AWS'};
+const map = new maplibregl.Map({
+  container:'map', center:[4.60,45.40], zoom:11.2, pitch:68, bearing:-125, maxPitch:85,
+  style:{version:8, sources:{
+      ortho:{type:'raster', tiles:[ign('ORTHOIMAGERY.ORTHOPHOTOS','image/jpeg')], tileSize:256, maxzoom:19, attribution:'© IGN Géoplateforme'},
+      plan:{type:'raster', tiles:[ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','image/png')], tileSize:256, maxzoom:19, attribution:'© IGN Géoplateforme'},
+      dem:DEM, dem2:{...DEM}, dem3:{...DEM}
+    },
+    layers:[
+      {id:'ortho', type:'raster', source:'ortho'},
+      {id:'plan', type:'raster', source:'plan', layout:{visibility:'none'}},
+      {id:'shade', type:'hillshade', source:'dem2', paint:{'hillshade-exaggeration':0.35,'hillshade-shadow-color':'#1a2533'}}
+    ]},
+  attributionControl:{compact:true}
+});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), 'top-right');
+map.on('load', () => {
+  map.setTerrain({source:'dem', exaggeration:1.4});
+  try { map.setSky({'sky-color':'#7fb0e6','horizon-color':'#dfe9f3','fog-color':'#dfe9f3','sky-horizon-blend':0.6,'horizon-fog-blend':0.6,'fog-ground-blend':0.85}); } catch(e){}
+  map.addLayer({id:'cloud', type:'color-relief', source:'dem3', paint:{'color-relief-opacity':0, 'color-relief-color':reliefExpr(900)}});
+  setSat();
+  TOWNS.forEach(([n,la,lo]) => { const el=document.createElement('div'); el.className='pk v'; el.textContent=n; new maplibregl.Marker({element:el}).setLngLat([lo,la]).addTo(map); });
+  loadPeaks();
+  loadWx();
+});
+
+function reliefExpr(h){
+  const fog='rgba(240,244,248,0.82)', edge='rgba(255,255,255,0.55)', sun='rgba(255,196,70,0.20)';
+  return ['interpolate',['linear'],['elevation'], -50,fog, h-12,fog, h,edge, h+1,sun, 5000,sun];
+}
+
+/* ---------- satellite ---------- */
+let satStamp = Date.now();
+function setSat(){
+  const layer = $('sat').value;
+  if (map.getLayer('sat')) map.removeLayer('sat');
+  if (map.getSource('sat')) map.removeSource('sat');
+  if (!layer) { $('satStatus').textContent=''; return; }
+  const url = `https://view.eumetsat.int/geoserver/wms?service=WMS&request=GetMap&version=1.3.0&layers=${layer}&styles=&crs=EPSG:3857&bbox={bbox-epsg-3857}&width=256&height=256&format=image/png&transparent=true&_=${satStamp}`;
+  map.addSource('sat',{type:'raster', tiles:[url], tileSize:256, maxzoom:11, attribution:'Météosat MTG © EUMETSAT'});
+  map.addLayer({id:'sat', type:'raster', source:'sat', paint:{'raster-opacity':$('satOp').value/100,'raster-resampling':'linear'}});
+  $('satStatus').textContent = 'Dernière image disponible, rechargée à ' + new Date(satStamp).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) + ' (actualisation auto toutes les 10 min).';
+}
+function defaultSat(){
+  const h = new Date().getHours();
+  $('sat').value = (h>=9 && h<16) ? 'mtg_fd:vis06_hrfi' : 'mtg_fd:rgb_geocolour';
+}
+defaultSat();
+map.on('error', e => { if (e.sourceId==='sat') { $('satStatus').innerHTML='<span class="err">Images Météosat indisponibles pour le moment.</span>'; } });
+$('sat').onchange = setSat;
+$('satOp').oninput = () => map.getLayer('sat') && map.setPaintProperty('sat','raster-opacity',$('satOp').value/100);
+$('refresh').onclick = () => { satStamp=Date.now(); setSat(); loadWx(); };
+setInterval(() => { satStamp=Date.now(); setSat(); }, 10*60*1000);
+setInterval(loadWx, 30*60*1000);
+
+/* ---------- météo ---------- */
+async function loadWx(){
+  const pts = [...PROFILE_PTS.map(p=>[p.lat,p.lon]), ...SURF_PTS];
+  const vars = ['temperature_2m','relative_humidity_2m','cloud_cover_low','cloud_cover_mid','cloud_cover_high'];
+  LEVELS.forEach(l => vars.push(`temperature_${l}hPa`,`relative_humidity_${l}hPa`,`geopotential_height_${l}hPa`));
+  const models = ['meteofrance_seamless','meteofrance_arome_france','meteofrance_arpege_europe'];
+  for (const m of models){
+    try{
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p=>p[0]).join(',')}&longitude=${pts.map(p=>p[1]).join(',')}&hourly=${vars.join(',')}&models=${m}&forecast_days=2&timezone=Europe%2FParis`;
+      const r = await fetch(url); if (!r.ok) throw new Error('HTTP '+r.status);
+      let d = await r.json(); if (!Array.isArray(d)) d=[d];
+      const gh = d[0].hourly['geopotential_height_925hPa'];
+      if (!gh || gh.every(v=>v==null)) continue;
+      wx = {model:m, prof:d.slice(0,PROFILE_PTS.length), surf:d.slice(PROFILE_PTS.length), time:d[0].hourly.time};
+      break;
+    }catch(e){ console.warn(m,e); }
+  }
+  if (!wx){ $('verdict').innerHTML='<span class="err">Prévisions indisponibles (Open-Meteo). Utilisez le réglage manuel.</span>'; $('manual').checked=true; $('hMan').disabled=false; update(); return; }
+  if (!$('hour').dataset.init){
+    const now = new Date(), key = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:00`;
+    const i = wx.time.indexOf(key); hourIdx = i<0?0:i; $('hour').value=hourIdx; $('hour').max=wx.time.length-1; $('hour').dataset.init=1;
+  }
+  $('upd').textContent = `Modèle : ${wx.model.replace('meteofrance_','').replace('_',' ')} · données chargées à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`;
+  if (!$('profPt').options.length) PROFILE_PTS.forEach((p,i)=>$('profPt').add(new Option(p.name,i)));
+  update();
+}
+
+function column(pt, i){
+  const h = pt.hourly, lv = [{z:pt.elevation, rh:h.relative_humidity_2m[i], t:h.temperature_2m[i]}];
+  LEVELS.forEach(l => { const z=h[`geopotential_height_${l}hPa`][i]; if (z!=null && z>pt.elevation+30) lv.push({z, rh:h[`relative_humidity_${l}hPa`][i], t:h[`temperature_${l}hPa`][i]}); });
+  return lv.filter(l=>l.rh!=null).sort((a,b)=>a.z-b.z);
+}
+function layer(lv, thr){
+  const k = lv.findIndex(l => l.rh>=thr && l.z<2200); if (k<0) return null;
+  let top=null;
+  for (let j=k+1;j<lv.length;j++) if (lv[j].rh<thr){ const a=lv[j-1], b=lv[j]; top = a.z + (a.rh-thr)/(a.rh-b.rh)*(b.z-a.z); break; }
+  if (top==null || top>2600) return {base:lv[k].z, top:null};
+  const tAt = z => { for (let j=1;j<lv.length;j++) if (lv[j].z>=z){const a=lv[j-1],b=lv[j]; return a.t+(b.t-a.t)*(z-a.z)/(b.z-a.z);} return null; };
+  const t0 = tAt(top), above = lv.filter(l=>l.z>top && l.z<top+900).map(l=>l.t);
+  return {base:lv[k].z, top, dT: above.length&&t0!=null ? Math.max(...above)-t0 : null};
+}
+const median = a => { const s=[...a].sort((x,y)=>x-y), n=s.length; return n? (n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):null; };
+
+function update(){
+  const thr = +$('thr').value; $('thrLbl').textContent = thr+' %';
+  let msg = '';
+  if (wx){
+    const t = wx.time[hourIdx];
+    const d = new Date(t);
+    $('hourLbl').textContent = d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})+' '+t.slice(11,16);
+    const res = wx.prof.map(p => layer(column(p,hourIdx),thr));
+    const tops = res.filter((r,i)=>r&&r.top!=null&&PROFILE_PTS[i].side==='rh').map(r=>r.top);
+    const deep = res.some((r,i)=>r&&r.top==null&&PROFILE_PTS[i].side==='rh');
+    let auto = median(tops);
+    // contrôle par les points de surface
+    const sf = wx.surf.map(p=>({lat:p.latitude, lon:p.longitude, z:p.elevation, fog: p.hourly.relative_humidity_2m[hourIdx]>=Math.max(thr+3,95) || (p.hourly.cloud_cover_low[hourIdx]>=90 && p.hourly.relative_humidity_2m[hourIdx]>=thr)}));
+    const zf = sf.filter(s=>s.fog).map(s=>s.z), zc = sf.filter(s=>!s.fog).map(s=>s.z);
+    const fogMax = zf.length?Math.max(...zf):null, clearAbove = fogMax!=null? zc.filter(z=>z>fogMax):[];
+    if (auto==null && fogMax!=null && clearAbove.length) auto = (fogMax+Math.min(...clearAbove))/2;
+    drawSurf(sf);
+    const se = res[3]&&res[3].top;
+    const hc = wx.prof[1].hourly, mid = hc.cloud_cover_mid[hourIdx], high = hc.cloud_cover_high[hourIdx];
+    if (auto!=null){
+      const r0 = res.find((r,i)=>r&&r.top!=null&&PROFILE_PTS[i].side==='rh');
+      msg = `Nappe côté Rhône/Lyon, sommet vers <b>${Math.round(auto/10)*10} m</b>` + (r0&&r0.dT!=null&&r0.dT>0.5?` · inversion +${r0.dT.toFixed(1)} °C au-dessus`:'') + '.';
+      if (fogMax!=null) msg += ` Points de surface : brouillard jusqu'à ~${Math.round(fogMax)} m` + (clearAbove.length?`, dégagé dès ~${Math.round(Math.min(...clearAbove))} m.`:'.');
+      if (se) msg += ` Bassin stéphanois : ~${Math.round(se/10)*10} m.`;
+    } else if (deep) msg = 'Couche nuageuse épaisse (plus de 2 500 m) : pas de mer de nuages, les crêts sont dans le gris.';
+    else msg = 'Pas de nappe basse détectée par le modèle à cette heure.';
+    if (auto!=null && (mid>60||high>70)) msg += ` Attention : ciel ${mid>60?'moyen':'haut'} couvert au-dessus (${Math.max(mid,high)} %), soleil voilé.`;
+    if (!$('manual').checked){ H = auto; if (auto!=null) $('hMan').value = Math.round(auto/10)*10; }
+    drawProfile(res);
+  }
+  if ($('manual').checked){ H = +$('hMan').value; msg = (msg?msg+'<br>':'') + `<span class="note">Altitude réglée à la main : ${H} m.</span>`; }
+  $('hVal').textContent = H==null?'—':Math.round(H/10)*10;
+  $('verdict').innerHTML = msg || '—';
+  if (map.getLayer('cloud')){
+    map.setPaintProperty('cloud','color-relief-color', reliefExpr(H==null?-1000:H));
+    map.setPaintProperty('cloud','color-relief-opacity', H==null?0:1);
+  }
+  drawPeaks();
+}
+
+function drawSurf(sf){
+  surfMarkers.forEach(m=>m.remove()); surfMarkers=[];
+  sf.forEach(s=>{ const el=document.createElement('div'); el.style.cssText=`width:9px;height:9px;border-radius:50%;border:1.5px solid #223;background:${s.fog?'#fff':'#f5b941'}`; el.title=`${Math.round(s.z)} m · ${s.fog?'brouillard (modèle)':'dégagé (modèle)'}`; surfMarkers.push(new maplibregl.Marker({element:el}).setLngLat([s.lon,s.lat]).addTo(map)); });
+}
+
+/* ---------- sommets ---------- */
+async function loadPeaks(){
+  let osm = false; peaks = FALLBACK_PEAKS.slice(); drawPeaks();
+  const q = '[out:json][timeout:20];node["natural"="peak"]["name"](45.26,4.42,45.48,4.76);out;';
+  for (const ep of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
+    try{
+      const ac = new AbortController(), to = setTimeout(()=>ac.abort(), 9000);
+      const r = await fetch(ep,{method:'POST', body:'data='+encodeURIComponent(q), headers:{'Content-Type':'application/x-www-form-urlencoded'}, signal:ac.signal});
+      clearTimeout(to); if (!r.ok) continue; const d = await r.json();
+      const list = d.elements.map(e=>({name:e.tags.name, lat:e.lat, lon:e.lon, ele:parseFloat(String(e.tags.ele||'').replace(',','.'))||null})).filter(p=>!p.ele||p.ele>=700);
+      if (list.length){ osm = true; peaks = list.sort((a,b)=>(b.ele||0)-(a.ele||0)).slice(0,20); break; }
+    }catch(e){}
+  }
+  if (!osm){ $('peaks').insertAdjacentHTML('afterend','<div class="note">OpenStreetMap injoignable : positions approximatives.</div>'); }
+  map.once('idle', () => { peaks.forEach(p=>{ if(!p.ele){ const z=map.queryTerrainElevation([p.lon,p.lat]); if(z) p.ele=Math.round(z/map.getTerrain().exaggeration); } }); drawPeaks(); });
+  peaks.sort((a,b)=>(b.ele||0)-(a.ele||0));
+  drawPeaks();
+}
+function state(e){ if (H==null||e==null) return 's'; if (e>H+40) return 's'; if (e<H-40) return 'c'; return 'e'; }
+const LBL = {s:'au soleil', c:'dans les nuages', e:'à la limite'};
+function drawPeaks(){
+  peakMarkers.forEach(m=>m.remove()); peakMarkers=[];
+  const rows = peaks.map(p=>{
+    const st = state(p.ele);
+    const el = document.createElement('div'); el.className='pk '+st; el.textContent = `${p.name}${p.ele?' · '+Math.round(p.ele):''}`;
+    peakMarkers.push(new maplibregl.Marker({element:el, anchor:'bottom'}).setLngLat([p.lon,p.lat]).addTo(map));
+    const tr = document.createElement('tr');
+    const a = document.createElement('td'); a.innerHTML = `<span class="dot ${st}"></span>`; a.append(p.name);
+    const b = document.createElement('td'); b.className='n'; b.textContent = p.ele?Math.round(p.ele)+' m':'—';
+    const c = document.createElement('td'); c.className='n'; c.textContent = H==null?'':(p.ele?((p.ele-H>0?'+':'')+Math.round(p.ele-H)+' m'):'');
+    tr.title = LBL[st]; tr.append(a,b,c); return tr;
+  });
+  if (rows.length) $('peaks').replaceChildren(...rows);
+}
+
+/* ---------- profil ---------- */
+function drawProfile(res){
+  const s = $('prof'), i = +$('profPt').value||0; if (!wx) return;
+  const lv = column(wx.prof[i], hourIdx).filter(l=>l.z<3200), W=s.clientWidth||300, Ht=s.clientHeight||190, m={l:38,r:8,t:8,b:20};
+  const zMax=3000, x=v=>m.l+v/100*(W-m.l-m.r), y=z=>Ht-m.b-z/zMax*(Ht-m.t-m.b);
+  const ts=lv.map(l=>l.t), tmin=Math.min(...ts)-2, tmax=Math.max(...ts)+2, xt=t=>m.l+(t-tmin)/(tmax-tmin)*(W-m.l-m.r);
+  let g='';
+  [0,500,1000,1500,2000,2500].forEach(z=>g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(z)}" y2="${y(z)}" stroke="rgba(255,255,255,.1)"/><text x="${m.l-4}" y="${y(z)+4}" fill="#9fb1c3" font-size="11" text-anchor="end">${z}</text>`);
+  const r=res[i]; if (r&&r.top!=null) g+=`<rect x="${m.l}" y="${y(r.top)}" width="${W-m.l-m.r}" height="${y(r.base)-y(r.top)}" fill="rgba(255,255,255,.18)"/>`;
+  if (H!=null) g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(H)}" y2="${y(H)}" stroke="#f5b941" stroke-width="1.5"/>`;
+  g+=`<polyline fill="none" stroke="#e9eef3" stroke-width="2" points="${lv.map(l=>x(l.rh)+','+y(l.z)).join(' ')}"/>`;
+  g+=`<polyline fill="none" stroke="#7fc4ff" stroke-width="2" stroke-dasharray="4 3" points="${lv.map(l=>xt(l.t)+','+y(l.z)).join(' ')}"/>`;
+  g+=`<text x="${W-m.r}" y="${Ht-5}" fill="#9fb1c3" font-size="11" text-anchor="end">HR 0→100 % · T ${tmin.toFixed(0)}→${tmax.toFixed(0)} °C</text>`;
+  s.innerHTML=g;
+}
+
+/* ---------- contrôles ---------- */
+$('hour').oninput = () => { hourIdx=+$('hour').value; update(); };
+$('thr').oninput = update;
+$('manual').onchange = () => { $('hMan').disabled=!$('manual').checked; update(); };
+$('hMan').oninput = update;
+$('profPt').onchange = update;
+$('base').onchange = () => { const o=$('base').value==='ortho'; map.setLayoutProperty('ortho','visibility',o?'visible':'none'); map.setLayoutProperty('plan','visibility',o?'none':'visible'); };
+$('exa').onchange = () => { map.setTerrain({source:'dem', exaggeration:+$('exa').value}); };
+$('viewRhone').onclick = () => map.flyTo({center:[4.60,45.40], zoom:11.2, pitch:68, bearing:-125});
+$('viewSE').onclick = () => map.flyTo({center:[4.56,45.38], zoom:11.3, pitch:68, bearing:70});
+$('toggle').onclick = () => $('panel').classList.toggle('hid');
+new ResizeObserver(()=>wx&&update()).observe($('prof'));
+}
+</script>
+</body>
+</html>

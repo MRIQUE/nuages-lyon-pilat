@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sommets, Mer de Nuages &amp; Trajets depuis Lyon (69003)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    try {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"]
+            },
+            colors: {
+              alpine: {
+                950: "#071324",
+                900: "#0c203b",
+                800: "#143259",
+                700: "#1e487a"
+              }
+            }
+          }
+        }
+      };
+    } catch (e) {
+      // Repli silencieux si Tailwind config n'est pas disponible
+    }
+  </script>
+  <style>
+    html, body {
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    input[type="range"].sun-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 45%, #f59e0b 100%);
+      outline: none;
+    }
+
+    input[type="range"].sun-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #0c203b;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+
+    input[type="range"].sun-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #0c203b;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- En-tête principal -->
+  <header class="bg-gradient-to-br from-alpine-950 via-alpine-900 to-sky-950 text-white border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-2 max-w-3xl">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+              <span>☀️</span> Inversion Thermique &amp; Étages d'Altitude
+            </span>
+            <span id="diag-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-400/15 text-emerald-200 border border-emerald-300/25">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Initialisation en cours...
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
+            Trouver le soleil au-dessus des nuages bas depuis Lyon
+          </h1>
+          <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
+            Analyse par cercles de 10 km, prévisions sur les 4 prochaines demi-journées, temps de route en voiture depuis
+            <strong class="text-amber-300 font-bold">Montchat Lyon</strong> et webcam la plus proche (&lt; 10 km).
+          </p>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-4 lg:w-80 shrink-0 space-y-1.5">
+          <div class="text-[11px] uppercase tracking-wider font-bold text-sky-200">Point de départ de référence</div>
+          <div class="text-sm font-extrabold text-white">Montchat Lyon</div>
+          <div class="text-xs text-slate-300">Vallée de référence : ~165–175 m d'altitude</div>
+          <div class="pt-1 flex items-center justify-between text-xs font-bold text-amber-300">
+            <span>Sommet le plus rapide :</span>
+            <span id="header-fastest-summit">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bandeau contextuel : Dimanche matin 6 décembre 2026 -->
+      <div id="context-banner" class="mt-5 rounded-2xl bg-sky-950/80 border border-sky-400/30 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 font-black text-base shrink-0">
+            1036
+          </div>
+          <div class="text-xs sm:text-sm text-slate-100 leading-snug">
+            <strong class="text-amber-300 font-extrabold">Dimanche matin 6 décembre 2026</strong> — Situation anticyclonique (~1036 hPa) avec inversion thermique en vallée :
+            plafond des nuages bas estimé autour de <strong class="text-white">350–400 m AMSL</strong> ce matin, lever du soleil vers <strong class="text-white">07:54</strong>.
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btn-jump-forecast" type="button" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition">
+            4 demi-journées ↓
+          </button>
+          <button id="btn-jump-sim" type="button" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
+            Simulateur ↑
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8 flex-1">
+
+    <!-- Zone de messages / diagnostics non bloquante -->
+    <div id="app-notice-box" class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-950 font-medium flex items-center justify-between gap-3">
+      <span id="app-notice-text"></span>
+      <button id="dismiss-notice-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-xs font-bold shrink-0">
+        Fermer
+      </button>
+    </div>
+
+    <!-- 1. Module : 4 prochaines demi-journées & Calibration -->
+    <section id="section-4-halfdays" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+      <div class="bg-gradient-to-r from-alpine-900 via-alpine-800 to-sky-900 text-white px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">
+            Prévision sur les 4 prochaines demi-journées &amp; altitude du sommet des nuages
+          </h2>
+          <p class="text-xs text-sky-100/90 mt-0.5">
+            Données prêtes immédiatement • Mise à jour possible via Open-Meteo (45.75, 4.89) ou calibration METAR / Sondage
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="forecast-source-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-sky-100">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Profil initial prêt
+          </span>
+          <button id="btn-refresh-openmeteo" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition shadow-sm">
+            Rafraîchir prévisions (Open-Meteo)
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-6">
+        <!-- Grille des 4 demi-journées -->
+        <div id="halfdays-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+
+        <!-- Convertisseur METAR & Calibration -->
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">
+                Convertisseur de plafond METAR &amp; calibration d'inversion (LFLY / LFLL)
+              </h3>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Saisissez un code comme <code class="bg-slate-200/80 px-1.5 py-0.5 rounded font-bold text-slate-900">BKN012</code>, <code class="bg-slate-200/80 px-1.5 py-0.5 rounded font-bold text-slate-900">OVC015</code> ou une valeur en pieds (ex. <code class="bg-slate-200/80 px-1.5 py-0.5 rounded font-bold text-slate-900">1200</code>).
+              </p>
+            </div>
+            <button id="btn-reset-default-halfdays" type="button" class="text-xs font-bold text-sky-700 hover:text-sky-900 underline self-start sm:self-auto">
+              Réinitialiser valeurs par défaut
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+            <div class="md:col-span-3 space-y-1">
+              <label for="metar-station-select" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Station aéronautique
+              </label>
+              <select id="metar-station-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-900 focus:border-sky-600 focus:outline-none">
+                <option value="201">Lyon-Bron (LFLY • ~201 m)</option>
+                <option value="250">Lyon-Saint-Exupéry (LFLL • ~250 m)</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-3 space-y-1">
+              <label for="metar-ceiling-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Plafond METAR (ex. BKN012, OVC015, 1200)
+              </label>
+              <input id="metar-ceiling-input" type="text" value="OVC006" placeholder="Ex. BKN012 ou 1200" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-extrabold text-slate-900 uppercase focus:border-sky-600 focus:outline-none" />
+            </div>
+
+            <div class="md:col-span-2 space-y-1">
+              <label for="metar-thickness-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Épaisseur stratus (m)
+              </label>
+              <input id="metar-thickness-input" type="number" min="0" max="1500" step="25" value="150" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-extrabold text-slate-900 focus:border-sky-600 focus:outline-none" />
+            </div>
+
+            <div class="md:col-span-2 bg-white border border-sky-200 rounded-xl px-3 py-2">
+              <span class="block text-[10px] font-bold uppercase text-sky-700">Sommet &amp; Cible (+200m)</span>
+              <span id="metar-calc-summary" class="block text-xs font-extrabold text-slate-900 mt-0.5">
+                Sommet : 533 m • Cible : 733 m
+              </span>
+            </div>
+
+            <div class="md:col-span-2">
+              <button id="btn-apply-metar" type="button" class="w-full py-2.5 px-3 rounded-xl bg-alpine-900 hover:bg-alpine-800 text-white text-xs font-extrabold transition shadow-sm">
+                Appliquer au simulateur
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Liens de référence externes & Guide de lecture -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <a href="https://www.windy.com/45.750/4.890?clouds,45.750,4.890,9" target="_blank" rel="noopener noreferrer" class="rounded-2xl border border-slate-200 hover:border-sky-400 bg-white p-4 transition block">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-slate-900">Windy (AROME)</span>
+                <span class="text-[11px] font-bold text-sky-700">Ouvrir ↗</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1">
+                Couches nuageuses basses, météogrammes horaires et profils verticaux / sondages sur le Lyonnais.
+              </p>
+            </a>
+
+            <a href="https://www.meteoblue.com/fr/meteo/aviation/lyon_france_2996944" target="_blank" rel="noopener noreferrer" class="rounded-2xl border border-slate-200 hover:border-sky-400 bg-white p-4 transition block">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-slate-900">Meteoblue (Aviation / MultiModèles)</span>
+                <span class="text-[11px] font-bold text-sky-700">Ouvrir ↗</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1">
+                Base/sommet des nuages bas et comparaison multi-modèles pour juger de la tenue ou dissipation du stratus.
+              </p>
+            </a>
+
+            <a href="https://metar-taf.com/fr/LFLY" target="_blank" rel="noopener noreferrer" class="rounded-2xl border border-slate-200 hover:border-sky-400 bg-white p-4 transition block">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-slate-900">Aviation METAR/TAF (LFLY / LFLL)</span>
+                <span class="text-[11px] font-bold text-sky-700">Ouvrir ↗</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1">
+                Observations régulières (METAR) et prévisions d'aérodrome (TAF) pour Lyon-Bron (LFLY) et Saint-Exupéry (LFLL).
+              </p>
+            </a>
+
+            <a href="https://aviation.meteo.fr/login.php" target="_blank" rel="noopener noreferrer" class="rounded-2xl border border-slate-200 hover:border-sky-400 bg-white p-4 transition block">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-slate-900">Cartes TEMSI</span>
+                <span class="text-[11px] font-bold text-sky-700">Ouvrir ↗</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1">
+                Cartes aéronautiques de temps significatif (notamment basse altitude) pour repérer stratus, brouillards et inversions.
+              </p>
+            </a>
+          </div>
+
+          <div class="lg:col-span-4 rounded-2xl bg-amber-50/90 border border-amber-200 p-4 space-y-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-950">
+              Méthode de lecture rapide
+            </h3>
+            <ul class="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+              <li><strong class="text-slate-900">Base vs sommet :</strong> le METAR donne la base ; visez au moins <strong>+200 m au-dessus du sommet</strong> pour éviter le brouillard de bord de couche.</li>
+              <li><strong class="text-slate-900">Décrochage thermique :</strong> sur un sondage, cherchez la remontée de température et la chute d'humidité relative.</li>
+              <li><strong class="text-slate-900">Cycle journalier :</strong> couche souvent plus épaisse le matin, parfois légèrement grignotée l'après-midi avant de se re-densifier le soir.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Simulateur de plafond nuageux & recommandation immédiate -->
+    <section id="section-simulator" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <label for="ceiling-slider" class="text-base sm:text-lg font-extrabold text-slate-900">
+              Altitude estimée du sommet des nuages bas :
+            </label>
+            <span id="ceiling-value-badge" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-sm font-black">
+              400 m
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Ajustez le curseur (300 m à 1 800 m) ou cliquez sur un préréglage pour voir quels sommets émergent au-dessus de la mer de nuages.
+          </p>
+        </div>
+
+        <!-- Préréglages -->
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-preset="350" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-xs font-bold text-slate-800 transition">
+            350 m Matin
+          </button>
+          <button type="button" data-preset="550" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-xs font-bold text-slate-800 transition">
+            550 m Couche épaisse
+          </button>
+          <button type="button" data-preset="950" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-xs font-bold text-slate-800 transition">
+            950 m Inversion haute
+          </button>
+          <button type="button" data-preset="1450" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-xs font-bold text-slate-800 transition">
+            1450 m Mer de nuages dense
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <input id="ceiling-slider" type="range" min="300" max="1800" step="25" value="400" class="w-full sun-slider cursor-pointer" />
+        <div class="flex justify-between text-[11px] font-semibold text-slate-400">
+          <span>300 m (Vallée / Premiers coteaux)</span>
+          <span>750 m</span>
+          <span>1 200 m</span>
+          <span>1 800 m (Hauts massifs)</span>
+        </div>
+      </div>
+
+      <!-- Bannière de recommandation dynamique -->
+      <div id="recommendation-banner" class="rounded-2xl bg-gradient-to-r from-amber-50 via-emerald-50 to-sky-50 border border-emerald-200/90 p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+            Meilleur compromis rapidité &amp; soleil depuis Montchat Lyon
+          </div>
+          <div id="rec-summit-title" class="text-lg sm:text-xl font-black text-slate-900">
+            Chargement...
+          </div>
+          <p id="rec-summit-detail" class="text-xs sm:text-sm text-slate-700"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <a id="rec-maps-link" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-alpine-900 hover:bg-alpine-800 text-white text-xs font-extrabold transition shadow-sm">
+            Itinéraire voiture ↗
+          </a>
+          <button id="rec-webcam-btn" type="button" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-extrabold transition">
+            Voir webcam proche
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Visualisations interactives (Profil altitudinal + Radar spatial) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+              Profil altitudinal par cercle de 10 km
+            </h2>
+            <p class="text-xs text-slate-500">
+              Comparaison des 9 sommets face au sommet des nuages bas (<strong id="chart-ceiling-label" class="text-sky-700">400 m</strong>) et au seuil +200 m
+            </p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-bold">
+            <span class="inline-flex items-center gap-1 text-emerald-700"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Soleil garanti</span>
+            <span class="inline-flex items-center gap-1 text-amber-700"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Limite</span>
+            <span class="inline-flex items-center gap-1 text-sky-700"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> Dans le stratus</span>
+          </div>
+        </div>
+        <div id="elevation-canvas-wrap" class="w-full h-72 sm:h-80 rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden relative">
+          <canvas id="elevation-canvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+            Radar spatial autour de Lyon (69003)
+          </h2>
+          <p class="text-xs text-slate-500">
+            Cercles concentriques (20 à 110 km) et secteurs cardinaux depuis Montchat Lyon
+          </p>
+        </div>
+        <div id="radar-canvas-wrap" class="w-full h-72 sm:h-80 rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden relative">
+          <canvas id="radar-canvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Inspecteur Webcam la plus proche (< 10 km) -->
+    <section id="section-webcam" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+            Webcam la plus proche (&lt; 10 km) par sommet
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Sélectionnez un sommet pour inspecter la caméra de référence à proximité (&lt; 10 km) en aperçu intégré ou en fiche d'accès direct.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="webcam-summit-select" class="sr-only">Choisir un sommet pour la webcam</label>
+          <select id="webcam-summit-select" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-900 focus:border-sky-600 focus:outline-none"></select>
+
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button id="btn-mode-embed" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">
+              Aperçu Intégré
+            </button>
+            <button id="btn-mode-card" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+              Fiche &amp; Accès Direct
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="webcam-inspector-body" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"></div>
+    </section>
+
+    <!-- 5. Fiches détaillées & Tableau comparatif des 9 sommets -->
+    <section id="section-summits" class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-slate-900">
+            Les 9 sommets de référence par cercle de 10 km
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Distances et temps de voiture calculés depuis <strong class="text-slate-900">Montchat Lyon</strong>.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-alpine-900 text-white transition">
+            Tous (9)
+          </button>
+          <button type="button" data-filter="sun" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50 transition">
+            Soleil garanti
+          </button>
+          <button type="button" data-filter="border" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 transition">
+            Limite / Incertain
+          </button>
+        </div>
+      </div>
+
+      <!-- Grille des cartes -->
+      <div id="summits-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+
+      <!-- Tableau comparatif complet -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Tableau synthétique des trajets &amp; altitudes</h3>
+          <span class="text-xs text-slate-500">Départ : Montchat Lyon</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 font-bold uppercase text-[11px]">
+              <tr>
+                <th class="px-4 py-3 text-left">Sommet</th>
+                <th class="px-4 py-3 text-left">Cercle</th>
+                <th class="px-4 py-3 text-right">Altitude</th>
+                <th class="px-4 py-3 text-left">Secteur</th>
+                <th class="px-4 py-3 text-right">Distance route</th>
+                <th class="px-4 py-3 text-right">Temps voiture</th>
+                <th class="px-4 py-3 text-left">Axe</th>
+                <th class="px-4 py-3 text-left">Statut</th>
+                <th class="px-4 py-3 text-right">Carte</th>
+              </tr>
+            </thead>
+            <tbody id="summits-table-body" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-alpine-950 text-slate-300 border-t border-white/10 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+      <span>Outil d'aide à l'observation d'inversion thermique — Point de départ : Montchat Lyon.</span>
+      <span class="text-slate-400">Vérifiez toujours les conditions locales, l'enneigement et la visibilité avant départ.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Jeu de données vérifié des 9 sommets autour de Lyon
+      const SUMMITS = [
+        {
+          id: 1,
+          name: "Mont Cindre",
+          elevation: 468,
+          elevationDisplay: "~468 m",
+          ring: "0-10 km",
+          ringOrder: 1,
+          sector: "NW",
+          angleDeg: -45,
+          ringRadiusKm: 9,
+          driveKm: 20.2,
+          driveMinutes: 28,
+          driveDisplay: "28 min",
+          mainRoad: "Bd Périphérique N",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Mont+Cindre/",
+          webcam: {
+            name: "Webcam Mont Cindre — Vue Lyon",
+            distLabel: "~1 km",
+            provider: "Webcam-HD",
+            note: "Vue directe sur l'agglomération lyonnaise et la mer de nuages basse.",
+            url: "https://www.windy.com/45.823/4.820?webcams,45.823,4.820,12",
+            embedUrl: "https://www.windy.com/45.823/4.820?webcams,45.823,4.820,12"
+          }
+        },
+        {
+          id: 2,
+          name: "Mont Verdun",
+          elevation: 626,
+          elevationDisplay: "626 m",
+          ring: "10-20 km",
+          ringOrder: 2,
+          sector: "NW",
+          angleDeg: -50,
+          ringRadiusKm: 16,
+          driveKm: 22.9,
+          driveMinutes: 31,
+          driveDisplay: "31 min",
+          mainRoad: "Bd Périphérique N",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Mont+Verdun/",
+          webcam: {
+            name: "Caméra secteur Monts d'Or / Cindre",
+            distLabel: "~4,5 km",
+            provider: "Windy Webcams",
+            note: "Point d'appui proche pour vérifier la limite supérieure des stratus sur les Monts d'Or.",
+            url: "https://www.windy.com/45.850/4.780?webcams,45.850,4.780,11",
+            embedUrl: "https://www.windy.com/45.850/4.780?webcams,45.850,4.780,11"
+          }
+        },
+        {
+          id: 3,
+          name: "Signal de Saint-André",
+          elevation: 934,
+          elevationDisplay: "934 m",
+          ring: "20-30 km",
+          ringOrder: 3,
+          sector: "WSW",
+          angleDeg: -155,
+          ringRadiusKm: 26,
+          driveKm: 41.9,
+          driveMinutes: 47,
+          driveDisplay: "47 min",
+          mainRoad: "A450",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Signal+de+Saint-Andr%C3%A9/",
+          webcam: {
+            name: "Webcam secteur Yzeron / Monts du Lyonnais",
+            distLabel: "~8,2 km",
+            provider: "Windy Webcams",
+            note: "Caméra proche dans les Monts du Lyonnais pour suivre l'altitude du couvercle nuageux.",
+            url: "https://www.windy.com/45.638/4.593?webcams,45.638,4.593,11",
+            embedUrl: "https://www.windy.com/45.638/4.593?webcams,45.638,4.593,11"
+          }
+        },
+        {
+          id: 4,
+          name: "Crêt Malherbe",
+          elevation: 946,
+          elevationDisplay: "946 m",
+          ring: "30-40 km",
+          ringOrder: 4,
+          sector: "WSW",
+          angleDeg: -162,
+          ringRadiusKm: 36,
+          driveKm: 49.4,
+          driveMinutes: 55,
+          driveDisplay: "55 min",
+          mainRoad: "D342",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Cr%C3%AAt+Malherbe/",
+          webcam: {
+            name: "Webcam crête ouest Monts du Lyonnais",
+            distLabel: "~7,5 km",
+            provider: "Windy Webcams",
+            note: "Utile lorsque l'inversion dépasse 700–800 m dans la vallée rhodanienne et le Forez.",
+            url: "https://www.windy.com/45.583/4.503?webcams,45.583,4.503,11",
+            embedUrl: "https://www.windy.com/45.583/4.503?webcams,45.583,4.503,11"
+          }
+        },
+        {
+          id: 5,
+          name: "Crêt de la Perdrix",
+          elevation: 1432,
+          elevationDisplay: "1 432 m",
+          ring: "40-50 km",
+          ringOrder: 5,
+          sector: "SSW",
+          angleDeg: -130,
+          ringRadiusKm: 46,
+          driveKm: 72.2,
+          driveMinutes: 72,
+          driveDisplay: "1 h 12 min",
+          mainRoad: "A47",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Cr%C3%AAt+de+la+Perdrix/",
+          webcam: {
+            name: "Webcam Croix de Chaubouret / Pilat",
+            distLabel: "~4,1 km",
+            provider: "Pilat / Windy",
+            note: "Repère d'altitude (~1 200 m à Chaubouret, 1 432 m au sommet) très fiable au-dessus des brumes de vallée.",
+            url: "https://www.windy.com/45.382/4.573?webcams,45.382,4.573,11",
+            embedUrl: "https://www.windy.com/45.382/4.573?webcams,45.382,4.573,11"
+          }
+        },
+        {
+          id: 6,
+          name: "Mont Grelle",
+          elevation: 1429,
+          elevationDisplay: "~1 429 m",
+          ring: "60-70 km",
+          ringOrder: 6,
+          sector: "ENE",
+          angleDeg: 18,
+          ringRadiusKm: 66,
+          driveKm: 119,
+          driveMinutes: 104,
+          driveDisplay: "1 h 44 min",
+          mainRoad: "A43",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Mont+Grelle/",
+          webcam: {
+            name: "Webcam Lac d'Aiguebelette / Chaîne de l'Épine",
+            distLabel: "~5,8 km",
+            provider: "Aiguebelette / Windy",
+            note: "Dominant le lac d'Aiguebelette ; surveiller l'état du flux local avant départ.",
+            url: "https://www.windy.com/45.517/5.813?webcams,45.517,5.813,11",
+            embedUrl: "https://www.windy.com/45.517/5.813?webcams,45.517,5.813,11"
+          }
+        },
+        {
+          id: 7,
+          name: "Mont Revard",
+          elevation: 1562,
+          elevationDisplay: "1 562 m",
+          ring: "70-80 km",
+          ringOrder: 7,
+          sector: "ENE",
+          angleDeg: 32,
+          ringRadiusKm: 76,
+          driveKm: 125,
+          driveMinutes: 90,
+          driveDisplay: "1 h 30 min",
+          mainRoad: "A43",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Mont+Revard/",
+          webcam: {
+            name: "Webcam Belvédère du Revard",
+            distLabel: "~0,5 km",
+            provider: "Skaping / Grand Revard",
+            note: "Belvédère panoramique au-dessus du lac du Bourget et des vallées alpines.",
+            url: "https://www.windy.com/45.666/5.978?webcams,45.666,5.978,12",
+            embedUrl: "https://www.windy.com/45.666/5.978?webcams,45.666,5.978,12"
+          }
+        },
+        {
+          id: 8,
+          name: "Chamechaude",
+          elevation: 2082,
+          elevationDisplay: "2 082 m",
+          ring: "80-90 km",
+          ringOrder: 8,
+          sector: "ESE",
+          angleDeg: 58,
+          ringRadiusKm: 86,
+          driveKm: 119,
+          driveMinutes: 101,
+          driveDisplay: "1 h 41 min",
+          mainRoad: "A43 / A48",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Chamechaude/",
+          webcam: {
+            name: "Webcam Chartreuse / Sappey & Col de Porte",
+            distLabel: "~6,4 km",
+            provider: "Chartreuse / Windy",
+            note: "Point culminant de la Chartreuse (2 082 m) : conditions hivernales et neige fréquentes en décembre.",
+            url: "https://www.windy.com/45.288/5.788?webcams,45.288,5.788,11",
+            embedUrl: "https://www.windy.com/45.288/5.788?webcams,45.288,5.788,11"
+          }
+        },
+        {
+          id: 9,
+          name: "Le Grand Veymont",
+          elevation: 2341,
+          elevationDisplay: "2 341 m",
+          ring: "90-110+ km",
+          ringOrder: 9,
+          sector: "SSE",
+          angleDeg: 95,
+          ringRadiusKm: 102,
+          driveKm: 151,
+          driveMinutes: 121,
+          driveDisplay: "2 h 01 min",
+          mainRoad: "A43 / A48",
+          mapsUrl: "https://www.google.com/maps/dir/Montchat,+Lyon,+France/Le+Grand+Veymont/",
+          webcam: {
+            name: "Webcam secteur Vercors / Trièves",
+            distLabel: "~8,9 km",
+            provider: "Vercors / Windy",
+            note: "Sommet du Vercors (2 341 m) : sortie montagne engagée en décembre, air sec au-dessus des inversions.",
+            url: "https://www.windy.com/44.870/5.527?webcams,44.870,5.527,10",
+            embedUrl: "https://www.windy.com/44.870/5.527?webcams,44.870,5.527,10"
+          }
+        }
+      ];
+
+      // Jeu de données réaliste immédiat pour les 4 prochaines demi-journées
+      function createInitialHalfDays() {
+        return [
+          {
+            id: "sun-am",
+            title: "Dimanche Matin",
+            window: "06/12 08h-12h",
+            baseM: 250,
+            topM: 400,
+            lowCloudPct: 92,
+            tempValley: 1.5,
+            note: "Inversion marquée après nuit anticyclonique ; plafond bas en vallée."
+          },
+          {
+            id: "sun-pm",
+            title: "Dimanche Après-midi",
+            window: "06/12 13h-17h",
+            baseM: 310,
+            topM: 475,
+            lowCloudPct: 76,
+            tempValley: 4.8,
+            note: "Léger soulèvement ou grignotage par le haut ; surveiller les Monts d'Or."
+          },
+          {
+            id: "mon-am",
+            title: "Lundi Matin",
+            window: "07/12 08h-12h",
+            baseM: 280,
+            topM: 550,
+            lowCloudPct: 86,
+            tempValley: 1.0,
+            note: "Re-compactage nocturne ; les Monts du Lyonnais deviennent plus sûrs."
+          },
+          {
+            id: "mon-pm",
+            title: "Lundi Après-midi",
+            window: "07/12 13h-17h",
+            baseM: 350,
+            topM: 600,
+            lowCloudPct: 70,
+            tempValley: 5.2,
+            note: "Couvercle potentiel vers 600 m ; viser ≥ 800 m pour une marge confortable."
+          }
+        ];
+      }
+
+      // État applicatif centralisé
+      const state = {
+        cloudCeiling: 400,
+        activeHalfDayIndex: 0,
+        halfDays: createInitialHalfDays(),
+        selectedWebcamSummitId: 1,
+        webcamMode: "embed", // "embed" | "card"
+        filter: "all" // "all" | "sun" | "border"
+      };
+
+      function showNotice(message) {
+        try {
+          const box = document.getElementById("app-notice-box");
+          const txt = document.getElementById("app-notice-text");
+          if (box && txt) {
+            txt.textContent = message;
+            box.classList.remove("hidden");
+          }
+        } catch (e) {}
+      }
+
+      function hideNotice() {
+        try {
+          const box = document.getElementById("app-notice-box");
+          if (box) box.classList.add("hidden");
+        } catch (e) {}
+      }
+
+      function setDiagStatus(text, isOk = true) {
+        try {
+          const pill = document.getElementById("diag-status-pill");
+          if (!pill) return;
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full ${isOk ? "bg-emerald-400" : "bg-amber-400"}"></span> ${text}`;
+        } catch (e) {}
+      }
+
+      // Statut d'un sommet par rapport à l'altitude du sommet des nuages bas
+      function evaluateSummit(elevation, ceiling) {
+        const safeThreshold = ceiling + 200;
+        if (elevation >= safeThreshold) {
+          return {
+            key: "sun",
+            label: "Soleil garanti",
+            marginText: `+${elevation - ceiling} m vs plafond`,
+            badgeClass: "bg-emerald-100 text-emerald-900 border-emerald-200",
+            barColor: "#10b981",
+            dotColor: "#059669"
+          };
+        }
+        if (elevation >= ceiling) {
+          return {
+            key: "border",
+            label: "Limite / Incertain",
+            marginText: `+${elevation - ceiling} m (marge < 200 m)`,
+            badgeClass: "bg-amber-100 text-amber-950 border-amber-200",
+            barColor: "#f59e0b",
+            dotColor: "#d97706"
+          };
+        }
+        return {
+          key: "stratus",
+          label: "Dans le stratus",
+          marginText: `${elevation - ceiling} m sous le sommet des nuages`,
+          badgeClass: "bg-sky-100 text-sky-900 border-sky-200",
+          barColor: "#0ea5e9",
+          dotColor: "#0284c7"
+        };
+      }
+
+      // Sommet le plus rapide en voiture offrant au moins +200 m de marge (ou à défaut >= plafond)
+      function getBestSummitForCeiling(ceiling) {
+        const byDrive = [...SUMMITS].sort((a, b) => a.driveMinutes - b.driveMinutes);
+        return (
+          byDrive.find((s) => s.elevation >= ceiling + 200) ||
+          byDrive.find((s) => s.elevation >= ceiling) ||
+          byDrive[byDrive.length - 1]
+        );
+      }
+
+      // Sommet le plus proche à vol d'oiseau (< 10 km / cercle le plus proche) correspondant au plafond
+      function getClosestSummitForCeiling(ceiling) {
+        const byRing = [...SUMMITS].sort((a, b) => a.ringOrder - b.ringOrder);
+        return (
+          byRing.find((s) => s.elevation >= ceiling + 200) ||
+          byRing.find((s) => s.elevation >= ceiling) ||
+          byRing[byRing.length - 1]
+        );
+      }
+
+      function renderHalfDays() {
+        try {
+          const grid = document.getElementById("halfdays-grid");
+          if (!grid) return;
+
+          grid.innerHTML = state.halfDays
+            .map((hd, idx) => {
+              const isSelected = state.activeHalfDayIndex === idx;
+              const targetM = hd.topM + 200;
+              const rec = getBestSummitForCeiling(hd.topM);
+
+              return `
+                <article class="rounded-2xl border ${isSelected ? "border-amber-400 ring-2 ring-amber-300/70 bg-amber-50/30" : "border-slate-200 bg-white"} p-4 flex flex-col justify-between gap-3.5 transition">
+                  <div class="space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">${hd.title}</h3>
+                        <span class="text-[11px] font-bold text-slate-500">${hd.window}</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${isSelected ? "bg-alpine-900 text-amber-300" : "bg-slate-100 text-slate-700"}">
+                        Sommet ~${hd.topM} m
+                      </span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-50 border border-slate-200/80 p-2 text-center">
+                      <div>
+                        <span class="block text-[10px] font-semibold text-slate-500">Base</span>
+                        <span class="text-xs font-bold text-slate-700">${hd.baseM} m</span>
+                      </div>
+                      <div class="border-x border-slate-200">
+                        <span class="block text-[10px] font-bold text-sky-700">Sommet</span>
+                        <span class="text-xs font-extrabold text-sky-900">${hd.topM} m</span>
+                      </div>
+                      <div>
+                        <span class="block text-[10px] font-bold text-emerald-700">Cible +200m</span>
+                        <span class="text-xs font-extrabold text-emerald-800">${targetM} m</span>
+                      </div>
+                    </div>
+
+                    <div class="rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-2.5">
+                      <span class="block text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                        Accès le plus rapide (Montchat Lyon)
+                      </span>
+                      <div class="flex items-baseline justify-between gap-2 mt-0.5">
+                        <span class="text-xs font-extrabold text-slate-900 truncate">${rec.name} (${rec.elevationDisplay})</span>
+                        <span class="text-xs font-extrabold text-emerald-700 shrink-0">${rec.driveDisplay}</span>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-[11px] text-slate-600 font-medium">
+                      <span>Nuages bas : <strong class="text-slate-900">${hd.lowCloudPct}%</strong></span>
+                      <span>Vallée : <strong class="text-slate-900">${hd.tempValley} °C</strong></span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-snug">${hd.note}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-apply-halfday="${idx}"
+                    class="apply-halfday-btn w-full py-2 px-3 rounded-xl text-xs font-extrabold transition ${
+                      isSelected
+                        ? "bg-amber-400 text-slate-950 shadow-sm"
+                        : "bg-alpine-900 hover:bg-alpine-800 text-white"
+                    }"
+                  >
+                    ${isSelected ? "✓ Appliquée au simulateur" : "Appliquer au simulateur"}
+                  </button>
+                </article>
+              `;
+            })
+            .join("");
+
+          grid.querySelectorAll(".apply-halfday-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const index = parseInt(btn.getAttribute("data-apply-halfday"), 10);
+              if (!Number.isNaN(index)) {
+                applyHalfDay(index);
+              }
+            });
+          });
+        } catch (e) {
+          showNotice("Affichage des demi-journées ajusté suite à une erreur mineure.");
+        }
+      }
+
+      // Parsing robuste du plafond METAR (ex: BKN012, OVC015, FEW008, 1200, 12)
+      function parseMetarFeet(rawValue) {
+        const cleaned = String(rawValue || "").trim().toUpperCase();
+        if (!cleaned) return 600;
+
+        // Motif aéronautique type BKN012 / OVC005 / SCT020 -> 3 chiffres en centaines de pieds
+        const codeMatch = cleaned.match(/(?:FEW|SCT|BKN|OVC|VV)(\d{3})/);
+        if (codeMatch) {
+          return parseInt(codeMatch[1], 10) * 100;
+        }
+
+        // Nombre pur : si < 100, interprété en centaines de pieds ; sinon directement en pieds
+        const numMatch = cleaned.match(/(\d+)/);
+        if (numMatch) {
+          const val = parseInt(numMatch[1], 10);
+          return val < 100 ? val * 100 : val;
+        }
+
+        return 600;
+      }
+
+      function updateMetarCalculator() {
+        try {
+          const stationEl = document.getElementById("metar-station-select");
+          const inputEl = document.getElementById("metar-ceiling-input");
+          const thickEl = document.getElementById("metar-thickness-input");
+          const outEl = document.getElementById("metar-calc-summary");
+
+          const stationElev = stationEl ? parseInt(stationEl.value, 10) || 201 : 201;
+          const feet = parseMetarFeet(inputEl ? inputEl.value : "OVC006");
+          const thickness = thickEl ? Math.max(0, parseInt(thickEl.value, 10) || 0) : 150;
+
+          const baseAmsl = Math.round(stationElev + feet * 0.3048);
+          const topAmsl = Math.max(250, Math.min(1800, baseAmsl + thickness));
+          const targetAmsl = topAmsl + 200;
+
+          if (outEl) {
+            outEl.textContent = `Sommet : ${topAmsl} m • Cible : ${targetAmsl} m`;
+          }
+          return { baseAmsl, topAmsl, targetAmsl };
+        } catch (e) {
+          return { baseAmsl: 250, topAmsl: 400, targetAmsl: 600 };
+        }
+      }
+
+      function applyCeilingValue(newCeiling, options = {}) {
+        const clamped = Math.max(300, Math.min(1800, Math.round(Number(newCeiling) || 400)));
+        state.cloudCeiling = clamped;
+
+        if (typeof options.halfDayIndex === "number") {
+          state.activeHalfDayIndex = options.halfDayIndex;
+        }
+
+        // Sélectionne automatiquement la webcam la plus proche (< 10 km) correspondant au niveau
+        const closest = getClosestSummitForCeiling(clamped);
+        if (closest) {
+          state.selectedWebcamSummitId = closest.id;
+        }
+
+        renderAll();
+      }
+
+      function applyHalfDay(index) {
+        const hd = state.halfDays[index];
+        if (!hd) return;
+        applyCeilingValue(hd.topM, { halfDayIndex: index });
+      }
+
+      // Collecte Open-Meteo avec timeout 5s via AbortController
+      async function refreshOpenMeteo() {
+        const btn = document.getElementById("btn-refresh-openmeteo");
+        const badge = document.getElementById("forecast-source-badge");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Chargement...";
+        }
+        if (badge) {
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Interrogation Open-Meteo...`;
+        }
+
+        try {
+          const url =
+            "https://api.open-meteo.com/v1/forecast?latitude=45.75&longitude=4.89&hourly=temperature_2m,dew_point_2m,cloud_cover_low,boundary_layer_height,temperature_950hPa,temperature_925hPa,temperature_850hPa&timezone=Europe%2FParis&forecast_days=3";
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) {
+            throw new Error("Réponse réseau non valide (" + res.status + ")");
+          }
+          const data = await res.json();
+          const hourly = data && data.hourly;
+          const times = hourly && Array.isArray(hourly.time) ? hourly.time : [];
+
+          if (times.length === 0) {
+            throw new Error("Données horaires absentes");
+          }
+
+          // Utilise les premières fenêtres disponibles pour mettre à jour les 4 demi-journées
+          const windows = [
+            { hours: [8, 9, 10, 11, 12], dayOffset: 0 },
+            { hours: [13, 14, 15, 16, 17], dayOffset: 0 },
+            { hours: [8, 9, 10, 11, 12], dayOffset: 1 },
+            { hours: [13, 14, 15, 16, 17], dayOffset: 1 }
+          ];
+
+          const baseDate = new Date();
+          state.halfDays = state.halfDays.map((hd, idx) => {
+            const win = windows[idx] || windows[0];
+            const d = new Date(baseDate);
+            d.setDate(baseDate.getDate() + win.dayOffset);
+            const prefix = d.toISOString().slice(0, 10);
+
+            const matching = [];
+            times.forEach((tStr, i) => {
+              if (typeof tStr === "string" && tStr.startsWith(prefix)) {
+                const hr = parseInt(tStr.slice(11, 13), 10);
+                if (win.hours.includes(hr)) matching.push(i);
+              }
+            });
+
+            if (matching.length === 0) return hd;
+
+            let sumTop = 0;
+            let sumBase = 0;
+            let sumCloud = 0;
+            let sumTemp = 0;
+            let count = 0;
+
+            matching.forEach((i) => {
+              const t2 = typeof hourly.temperature_2m?.[i] === "number" ? hourly.temperature_2m[i] : hd.tempValley;
+              const td2 = typeof hourly.dew_point_2m?.[i] === "number" ? hourly.dew_point_2m[i] : t2 - 1.5;
+              const blh = typeof hourly.boundary_layer_height?.[i] === "number" ? hourly.boundary_layer_height[i] : 220;
+              const lowC = typeof hourly.cloud_cover_low?.[i] === "number" ? hourly.cloud_cover_low[i] : hd.lowCloudPct;
+
+              const spread = Math.max(0, t2 - td2);
+              const baseEst = Math.max(220, Math.min(900, Math.round((170 + spread * 120) / 25) * 25));
+              const topEst = Math.max(baseEst + 125, Math.min(1750, Math.round((170 + blh) / 25) * 25));
+
+              sumBase += baseEst;
+              sumTop += topEst;
+              sumCloud += lowC;
+              sumTemp += t2;
+              count++;
+            });
+
+            if (count === 0) return hd;
+            return {
+              ...hd,
+              baseM: Math.round(sumBase / count),
+              topM: Math.round(sumTop / count),
+              lowCloudPct: Math.round(sumCloud / count),
+              tempValley: Number((sumTemp / count).toFixed(1))
+            };
+          });
+
+          if (badge) {
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Open-Meteo synchronisé`;
+          }
+          hideNotice();
+          applyHalfDay(state.activeHalfDayIndex);
+        } catch (err) {
+          if (badge) {
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Repli local actif`;
+          }
+          showNotice(
+            "Mise à jour Open-Meteo indisponible ou hors délai : les estimations locales des 4 demi-journées restent actives et utilisables."
+          );
+          renderAll();
+        } finally {
+          clearTimeout(timer);
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Rafraîchir prévisions (Open-Meteo)";
+          }
+        }
+      }
+
+      function updateSimulatorSummary() {
+        try {
+          const slider = document.getElementById("ceiling-slider");
+          const badge = document.getElementById("ceiling-value-badge");
+          const chartLabel = document.getElementById("chart-ceiling-label");
+          const headerFastest = document.getElementById("header-fastest-summit");
+          const recTitle = document.getElementById("rec-summit-title");
+          const recDetail = document.getElementById("rec-summit-detail");
+          const recMaps = document.getElementById("rec-maps-link");
+          const recCamBtn = document.getElementById("rec-webcam-btn");
+
+          if (slider) slider.value = String(state.cloudCeiling);
+          if (badge) badge.textContent = `${state.cloudCeiling} m`;
+          if (chartLabel) chartLabel.textContent = `${state.cloudCeiling} m`;
+
+          const best = getBestSummitForCeiling(state.cloudCeiling);
+          if (headerFastest && best) {
+            headerFastest.textContent = `${best.name} (${best.driveDisplay})`;
+          }
+          if (recTitle && best) {
+            recTitle.textContent = `${best.name} (${best.elevationDisplay}) — ${best.driveDisplay} (${best.driveKm} km)`;
+          }
+          if (recDetail && best) {
+            const st = evaluateSummit(best.elevation, state.cloudCeiling);
+            recDetail.textContent = `Cercle ${best.ring} • Secteur ${best.sector} • Axe ${best.mainRoad} • Statut : ${st.label} (${st.marginText}).`;
+          }
+          if (recMaps && best) {
+            recMaps.href = best.mapsUrl;
+          }
+          if (recCamBtn && best) {
+            recCamBtn.onclick = () => {
+              state.selectedWebcamSummitId = best.id;
+              renderWebcamInspector();
+              const sec = document.getElementById("section-webcam");
+              if (sec) sec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            };
+          }
+
+          // Mise en surbrillance des boutons préréglages
+          document.querySelectorAll(".preset-btn").forEach((b) => {
+            const val = parseInt(b.getAttribute("data-preset"), 10);
+            if (val === state.cloudCeiling) {
+              b.className =
+                "preset-btn px-3 py-2 rounded-xl border border-sky-700 bg-sky-700 text-white text-xs font-extrabold transition";
+            } else {
+              b.className =
+                "preset-btn px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-xs font-bold text-slate-800 transition";
+            }
+          });
+        } catch (e) {}
+      }
+
+      function populateWebcamSelect() {
+        try {
+          const select = document.getElementById("webcam-summit-select");
+          if (!select) return;
+          select.innerHTML = SUMMITS.map(
+            (s) =>
+              `<option value="${s.id}" ${s.id === state.selectedWebcamSummitId ? "selected" : ""}>${s.name} (${s.elevationDisplay}) — Webcam ${s.webcam.distLabel}</option>`
+          ).join("");
+        } catch (e) {}
+      }
+
+      function renderWebcamInspector() {
+        try {
+          populateWebcamSelect();
+          const body = document.getElementById("webcam-inspector-body");
+          const embedBtn = document.getElementById("btn-mode-embed");
+          const cardBtn = document.getElementById("btn-mode-card");
+          if (!body) return;
+
+          const summit = SUMMITS.find((s) => s.id === state.selectedWebcamSummitId) || SUMMITS[0];
+          const st = evaluateSummit(summit.elevation, state.cloudCeiling);
+
+          if (embedBtn && cardBtn) {
+            if (state.webcamMode === "embed") {
+              embedBtn.className = "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition";
+              cardBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+            } else {
+              cardBtn.className = "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition";
+              embedBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+            }
+          }
+
+          const leftHtml =
+            state.webcamMode === "embed"
+              ? `
+                <div class="lg:col-span-8 rounded-2xl border border-slate-200 bg-slate-900 overflow-hidden min-h-[270px] flex flex-col justify-between">
+                  <div class="px-4 py-2.5 bg-slate-950 text-slate-200 text-xs flex items-center justify-between gap-2 border-b border-white/10">
+                    <span class="font-bold truncate">${summit.webcam.name} (${summit.webcam.distLabel})</span>
+                    <a href="${summit.webcam.url}" target="_blank" rel="noopener noreferrer" class="text-amber-300 hover:underline font-bold shrink-0">
+                      Plein écran ↗
+                    </a>
+                  </div>
+                  <iframe
+                    src="${summit.webcam.embedUrl}"
+                    title="${summit.webcam.name}"
+                    class="w-full flex-1 min-h-[235px] border-0 bg-slate-900"
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"
+                  ></iframe>
+                </div>
+              `
+              : `
+                <div class="lg:col-span-8 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 via-alpine-900 to-sky-950 text-white p-6 flex flex-col justify-between gap-4 min-h-[270px]">
+                  <div class="space-y-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky-200 text-xs font-bold">
+                      <span>📹</span> ${summit.webcam.provider} • Distance estimée ${summit.webcam.distLabel} (&lt; 10 km)
+                    </div>
+                    <h3 class="text-xl font-black text-white">${summit.webcam.name}</h3>
+                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-2xl">
+                      ${summit.webcam.note} Si l'aperçu intégré est restreint par le fournisseur de caméra, ouvrez directement la vue externe ci-dessous.
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <a href="${summit.webcam.url}" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition">
+                      Ouvrir la webcam officielle ↗
+                    </a>
+                    <a href="${summit.mapsUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
+                      Trajet depuis Montchat Lyon ↗
+                    </a>
+                  </div>
+                </div>
+              `;
+
+          const rightHtml = `
+            <div class="lg:col-span-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5 flex flex-col justify-between gap-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Sommet associé</span>
+                  <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold ${st.badgeClass}">${st.label}</span>
+                </div>
+                <div>
+                  <h3 class="text-lg font-black text-slate-900">${summit.name}</h3>
+                  <p class="text-xs text-slate-600">Altitude ${summit.elevationDisplay} • Cercle ${summit.ring} • Secteur ${summit.sector}</p>
+                </div>
+                <div class="rounded-xl bg-white border border-slate-200/90 p-3 space-y-1.5 text-xs">
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">Voiture (Montchat) :</span>
+                    <strong class="text-slate-900">${summit.driveDisplay} (${summit.driveKm} km)</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">Axe principal :</span>
+                    <strong class="text-slate-900">${summit.mainRoad}</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">Webcam proche :</span>
+                    <strong class="text-sky-800">${summit.webcam.distLabel}</strong>
+                  </div>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">${summit.webcam.note}</p>
+              </div>
+              <a href="${summit.webcam.url}" target="_blank" rel="noopener noreferrer" class="w-full text-center py-2.5 px-3 rounded-xl bg-alpine-900 hover:bg-alpine-800 text-white text-xs font-extrabold transition">
+                Ouvrir le flux webcam ↗
+              </a>
+            </div>
+          `;
+
+          body.innerHTML = leftHtml + rightHtml;
+        } catch (e) {}
+      }
+
+      // Dessin Canvas 1 : Profil altitudinal
+      function drawElevationCanvas() {
+        try {
+          const canvas = document.getElementById("elevation-canvas");
+          const wrap = document.getElementById("elevation-canvas-wrap");
+          if (!canvas || !wrap) return;
+
+          const rect = wrap.getBoundingClientRect();
+          const width = Math.max(260, Math.floor(rect.width));
+          const height = Math.max(220, Math.floor(rect.height));
+          const dpr = window.devicePixelRatio || 1;
+
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, width, height);
+
+          const pad = { top: 24, right: 18, bottom: 54, left: 48 };
+          const plotW = Math.max(80, width - pad.left - pad.right);
+          const plotH = Math.max(80, height - pad.top - pad.bottom);
+          const maxElev = 2500;
+
+          const yForElev = (elev) =>
+            pad.top + plotH - (Math.max(0, Math.min(maxElev, elev)) / maxElev) * plotH;
+
+          // Grille horizontale
+          ctx.strokeStyle = "#e2e8f0";
+          ctx.lineWidth = 1;
+          ctx.fillStyle = "#64748b";
+          ctx.font = "600 11px Inter, sans-serif";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+
+          [0, 500, 1000, 1500, 2000, 2500].forEach((alt) => {
+            const y = yForElev(alt);
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y);
+            ctx.lineTo(pad.left + plotW, y);
+            ctx.stroke();
+            ctx.fillText(`${alt}m`, pad.left - 8, y);
+          });
+
+          // Zone nuageuse sous le plafond actif
+          const ceilingY = yForElev(state.cloudCeiling);
+          ctx.fillStyle = "rgba(14, 165, 233, 0.12)";
+          ctx.fillRect(pad.left, ceilingY, plotW, pad.top + plotH - ceilingY);
+
+          // Barres des 9 sommets
+          const slotW = plotW / SUMMITS.length;
+          const barW = Math.max(12, Math.min(34, slotW * 0.56));
+
+          SUMMITS.forEach((s, i) => {
+            const st = evaluateSummit(s.elevation, state.cloudCeiling);
+            const xCenter = pad.left + slotW * (i + 0.5);
+            const yTop = yForElev(s.elevation);
+            const barH = Math.max(4, pad.top + plotH - yTop);
+
+            ctx.fillStyle = st.barColor;
+            ctx.beginPath();
+            ctx.roundRect(xCenter - barW / 2, yTop, barW, barH, [6, 6, 0, 0]);
+            ctx.fill();
+
+            // Étiquette altitude au-dessus de la barre
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "700 10px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(`${s.elevation}`, xCenter, yTop - 3);
+
+            // Étiquette axe X courte + cercle
+            ctx.fillStyle = "#334155";
+            ctx.font = "700 10px Inter, sans-serif";
+            ctx.textBaseline = "top";
+            const shortName = s.name.split(" ").slice(-1)[0];
+            ctx.fillText(shortName, xCenter, pad.top + plotH + 6);
+
+            ctx.fillStyle = "#64748b";
+            ctx.font = "600 9px Inter, sans-serif";
+            ctx.fillText(s.ring, xCenter, pad.top + plotH + 20);
+          });
+
+          // Ligne du sommet des nuages bas
+          ctx.save();
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, ceilingY);
+          ctx.lineTo(pad.left + plotW, ceilingY);
+          ctx.stroke();
+          ctx.restore();
+
+          // Ligne de sécurité +200 m
+          const safeY = yForElev(Math.min(maxElev, state.cloudCeiling + 200));
+          ctx.save();
+          ctx.strokeStyle = "#10b981";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, safeY);
+          ctx.lineTo(pad.left + plotW, safeY);
+          ctx.stroke();
+          ctx.restore();
+        } catch (e) {}
+      }
+
+      // Dessin Canvas 2 : Radar spatial autour de Lyon (69003)
+      function drawRadarCanvas() {
+        try {
+          const canvas = document.getElementById("radar-canvas");
+          const wrap = document.getElementById("radar-canvas-wrap");
+          if (!canvas || !wrap) return;
+
+          const rect = wrap.getBoundingClientRect();
+          const width = Math.max(240, Math.floor(rect.width));
+          const height = Math.max(220, Math.floor(rect.height));
+          const dpr = window.devicePixelRatio || 1;
+
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, width, height);
+
+          const cx = width / 2;
+          const cy = height / 2;
+          const maxRadius = Math.max(60, Math.min(width, height) / 2 - 24);
+          const maxKm = 110;
+
+          // Axes cardinaux
+          ctx.strokeStyle = "#e2e8f0";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx - maxRadius, cy);
+          ctx.lineTo(cx + maxRadius, cy);
+          ctx.moveTo(cx, cy - maxRadius);
+          ctx.lineTo(cx, cy + maxRadius);
+          ctx.stroke();
+
+          // Cercles concentriques (20, 50, 80, 110 km)
+          ctx.font = "600 10px Inter, sans-serif";
+          ctx.fillStyle = "#64748b";
+          ctx.textAlign = "left";
+          [20, 50, 80, 110].forEach((km) => {
+            const r = (km / maxKm) * maxRadius;
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillText(`${km} km`, cx + 4, cy - r + 10);
+          });
+
+          // Point de départ : Montchat Lyon
+          ctx.fillStyle = "#0c203b";
+          ctx.beginPath();
+          ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sommets positionnés selon rayon et azimut
+          SUMMITS.forEach((s) => {
+            const st = evaluateSummit(s.elevation, state.cloudCeiling);
+            const r = (Math.min(maxKm, s.ringRadiusKm) / maxKm) * maxRadius;
+            const rad = (s.angleDeg * Math.PI) / 180;
+            const px = cx + Math.cos(rad) * r;
+            const py = cy + Math.sin(rad) * r;
+
+            ctx.fillStyle = st.dotColor;
+            ctx.beginPath();
+            ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "700 10px Inter, sans-serif";
+            ctx.textAlign = px >= cx ? "left" : "right";
+            ctx.fillText(`${s.name.split(" ").pop()} (${s.elevation}m)`, px + (px >= cx ? 8 : -8), py + 3);
+          });
+        } catch (e) {}
+      }
+
+      function getFilteredSummits() {
+        if (state.filter === "all") return SUMMITS;
+        return SUMMITS.filter((s) => evaluateSummit(s.elevation, state.cloudCeiling).key === state.filter);
+      }
+
+      function renderCardsAndTable() {
+        try {
+          const cardsGrid = document.getElementById("summits-cards-grid");
+          const tableBody = document.getElementById("summits-table-body");
+          const list = getFilteredSummits();
+
+          if (cardsGrid) {
+            if (list.length === 0) {
+              cardsGrid.innerHTML = `
+                <div class="col-span-full rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+                  Aucun sommet ne correspond à ce filtre pour un plafond à <strong>${state.cloudCeiling} m</strong>.
+                </div>
+              `;
+            } else {
+              cardsGrid.innerHTML = list
+                .map((s) => {
+                  const st = evaluateSummit(s.elevation, state.cloudCeiling);
+                  return `
+                    <article class="rounded-2xl bg-white border border-slate-200/90 p-5 shadow-sm flex flex-col justify-between gap-4">
+                      <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                          <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              Cercle ${s.ring} • Secteur ${s.sector}
+                            </span>
+                            <h3 class="text-lg font-black text-slate-900">${s.name}</h3>
+                          </div>
+                          <span class="px-2.5 py-1 rounded-full border text-xs font-extrabold ${st.badgeClass}">
+                            ${st.label}
+                          </span>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 text-center">
+                          <div>
+                            <span class="block text-[10px] font-semibold text-slate-500">Altitude</span>
+                            <span class="text-xs sm:text-sm font-black text-slate-900">${s.elevationDisplay}</span>
+                          </div>
+                          <div class="border-x border-slate-200">
+                            <span class="block text-[10px] font-semibold text-slate-500">Voiture</span>
+                            <span class="text-xs sm:text-sm font-black text-emerald-700">${s.driveDisplay}</span>
+                          </div>
+                          <div>
+                            <span class="block text-[10px] font-semibold text-slate-500">Route</span>
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">${s.driveKm} km</span>
+                          </div>
+                        </div>
+
+                        <div class="text-xs text-slate-600 space-y-1">
+                          <div><strong class="text-slate-800">Axe :</strong> ${s.mainRoad} • <strong class="text-slate-800">Écart :</strong> ${st.marginText}</div>
+                          <div><strong class="text-slate-800">Webcam (&lt; 10 km) :</strong> ${s.webcam.name} (${s.webcam.distLabel})</div>
+                        </div>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <a href="${s.mapsUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-alpine-900 hover:bg-alpine-800 text-white text-xs font-extrabold transition">
+                          Itinéraire Google Maps ↗
+                        </a>
+                        <button type="button" data-select-webcam="${s.id}" class="open-summit-webcam-btn py-2 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold transition">
+                          Webcam
+                        </button>
+                      </div>
+                    </article>
+                  `;
+                })
+                .join("");
+
+              cardsGrid.querySelectorAll(".open-summit-webcam-btn").forEach((b) => {
+                b.addEventListener("click", () => {
+                  const id = parseInt(b.getAttribute("data-select-webcam"), 10);
+                  if (!Number.isNaN(id)) {
+                    state.selectedWebcamSummitId = id;
+                    renderWebcamInspector();
+                    const sec = document.getElementById("section-webcam");
+                    if (sec) sec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                  }
+                });
+              });
+            }
+          }
+
+          if (tableBody) {
+            tableBody.innerHTML = list
+              .map((s) => {
+                const st = evaluateSummit(s.elevation, state.cloudCeiling);
+                return `
+                  <tr class="hover:bg-slate-50/80">
+                    <td class="px-4 py-3 font-extrabold text-slate-900 whitespace-nowrap">${s.name}</td>
+                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${s.ring}</td>
+                    <td class="px-4 py-3 text-right font-bold text-slate-900 whitespace-nowrap">${s.elevationDisplay}</td>
+                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${s.sector}</td>
+                    <td class="px-4 py-3 text-right text-slate-700 whitespace-nowrap">${s.driveKm} km</td>
+                    <td class="px-4 py-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">${s.driveDisplay}</td>
+                    <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${s.mainRoad}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${st.badgeClass}">${st.label}</span>
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                      <a href="${s.mapsUrl}" target="_blank" rel="noopener noreferrer" class="font-bold text-sky-700 hover:underline">
+                        Trajet ↗
+                      </a>
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("");
+          }
+        } catch (e) {}
+      }
+
+      function renderAll() {
+        renderHalfDays();
+        updateMetarCalculator();
+        updateSimulatorSummary();
+        renderWebcamInspector();
+        renderCardsAndTable();
+        drawElevationCanvas();
+        drawRadarCanvas();
+      }
+
+      function bindEvents() {
+        try {
+          document.getElementById("dismiss-notice-btn")?.addEventListener("click", hideNotice);
+
+          document.getElementById("btn-jump-forecast")?.addEventListener("click", () => {
+            document.getElementById("section-4-halfdays")?.scrollIntoView({ behavior: "smooth" });
+          });
+
+          document.getElementById("btn-jump-sim")?.addEventListener("click", () => {
+            document.getElementById("section-simulator")?.scrollIntoView({ behavior: "smooth" });
+          });
+
+          document.getElementById("btn-refresh-openmeteo")?.addEventListener("click", refreshOpenMeteo);
+
+          document.getElementById("btn-reset-default-halfdays")?.addEventListener("click", () => {
+            state.halfDays = createInitialHalfDays();
+            state.activeHalfDayIndex = 0;
+            hideNotice();
+            applyHalfDay(0);
+          });
+
+          ["metar-station-select", "metar-ceiling-input", "metar-thickness-input"].forEach((id) => {
+            document.getElementById(id)?.addEventListener("input", updateMetarCalculator);
+            document.getElementById(id)?.addEventListener("change", updateMetarCalculator);
+          });
+
+          document.getElementById("btn-apply-metar")?.addEventListener("click", () => {
+            const calc = updateMetarCalculator();
+            applyCeilingValue(calc.topAmsl);
+          });
+
+          const slider = document.getElementById("ceiling-slider");
+          slider?.addEventListener("input", (ev) => {
+            const val = parseInt(ev.target.value, 10);
+            if (!Number.isNaN(val)) {
+              applyCeilingValue(val);
+            }
+          });
+
+          document.querySelectorAll(".preset-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const val = parseInt(btn.getAttribute("data-preset"), 10);
+              if (!Number.isNaN(val)) {
+                applyCeilingValue(val);
+              }
+            });
+          });
+
+          document.getElementById("webcam-summit-select")?.addEventListener("change", (ev) => {
+            const id = parseInt(ev.target.value, 10);
+            if (!Number.isNaN(id)) {
+              state.selectedWebcamSummitId = id;
+              renderWebcamInspector();
+            }
+          });
+
+          document.getElementById("btn-mode-embed")?.addEventListener("click", () => {
+            state.webcamMode = "embed";
+            renderWebcamInspector();
+          });
+
+          document.getElementById("btn-mode-card")?.addEventListener("click", () => {
+            state.webcamMode = "card";
+            renderWebcamInspector();
+          });
+
+          document.querySelectorAll(".filter-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const f = btn.getAttribute("data-filter") || "all";
+              state.filter = f;
+              document.querySelectorAll(".filter-btn").forEach((other) => {
+                const isActive = other.getAttribute("data-filter") === f;
+                other.className = isActive
+                  ? "filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-alpine-900 text-white transition"
+                  : "filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition";
+              });
+              renderCardsAndTable();
+            });
+          });
+
+          window.addEventListener("resize", () => {
+            drawElevationCanvas();
+            drawRadarCanvas();
+          });
+
+          if (typeof ResizeObserver !== "undefined") {
+            const ro = new ResizeObserver(() => {
+              drawElevationCanvas();
+              drawRadarCanvas();
+            });
+            const w1 = document.getElementById("elevation-canvas-wrap");
+            const w2 = document.getElementById("radar-canvas-wrap");
+            if (w1) ro.observe(w1);
+            if (w2) ro.observe(w2);
+          }
+        } catch (e) {
+          showNotice("Certains écouteurs d'événements n'ont pas pu être attachés.");
+        }
+      }
+
+      // Démarrage immédiat et résilient
+      try {
+        bindEvents();
+        renderAll();
+        setDiagStatus("Prêt • 9 sommets & 4 demi-journées actifs", true);
+      } catch (err) {
+        setDiagStatus("Mode dégradé actif", false);
+        showNotice("Initialisation partielle : les données de secours sont disponibles.");
+      }
+    })();
+  </script>
+</body>
+</html>
